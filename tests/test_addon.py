@@ -378,3 +378,31 @@ def test_raw_write_failure_is_logged_not_silent(make_flow, isolated_sessions, mo
     assert "raw write failed" in caplog.text
     assert "SLOG" in caplog.text
     assert not (isolated_sessions / "claude" / "SLOG" / "raw.jsonl").exists()
+
+
+def test_redact_body_catches_key_variants():
+    body = {
+        "session_token": "st",
+        "access_token": "at",
+        "refresh-token": "rt",
+        "openai_api_key": "ok",
+        "credentials": "cr",
+        "passwd": "pw",
+        "metadata": {"github_token": "gt", "user_id": "u1"},
+    }
+    out = addon._redact_body(body)
+    assert out["session_token"] == "<redacted>"
+    assert out["access_token"] == "<redacted>"
+    assert out["refresh-token"] == "<redacted>"
+    assert out["openai_api_key"] == "<redacted>"
+    assert out["credentials"] == "<redacted>"
+    assert out["passwd"] == "<redacted>"
+    assert out["metadata"]["github_token"] == "<redacted>"
+    assert out["metadata"]["user_id"] == "u1"
+
+
+def test_redact_body_keeps_non_secret_lookalikes():
+    body = {"max_tokens": 4096, "input_tokens": 10, "output_tokens": 5,
+            "tokenizer_config": "x", "tool_use_ids": [1, 2]}
+    out = addon._redact_body(body)
+    assert out == body
