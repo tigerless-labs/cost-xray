@@ -5,6 +5,7 @@ import logging
 import os
 import pathlib
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -26,7 +27,17 @@ _LOG = logging.getLogger("cost_xray.addon")
 MATCH = ("/v1/messages", "/responses", "/chat/completions")
 SECRET_HEADERS = {"authorization", "x-api-key", "anthropic-api-key", "openai-api-key",
                   "api-key", "cookie", "set-cookie", "x-goog-api-key", "proxy-authorization"}
-SECRET_BODY_KEYS = ("api_key", "apikey", "authorization", "token", "secret", "password")
+SECRET_KEY_SUBSTRINGS = ("api_key", "api-key", "apikey", "authorization",
+                         "password", "passwd", "secret", "credential")
+
+
+def _is_secret_body_key(key: str) -> bool:
+    """Match secret-looking keys by word, not by exact spelling: keys like
+    session_token or openai_api_key are secrets, max_tokens is not."""
+    k = key.lower()
+    if any(s in k for s in SECRET_KEY_SUBSTRINGS):
+        return True
+    return "token" in re.split(r"[_\-]", k)
 
 
 def _matched(flow) -> bool:
@@ -40,7 +51,7 @@ def _redact_headers(headers) -> dict:
 
 def _redact_body(obj):
     if isinstance(obj, dict):
-        return {k: ("<redacted>" if k.lower() in SECRET_BODY_KEYS else _redact_body(v))
+        return {k: ("<redacted>" if _is_secret_body_key(k) else _redact_body(v))
                 for k, v in obj.items()}
     if isinstance(obj, list):
         return [_redact_body(v) for v in obj]
