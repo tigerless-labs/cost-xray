@@ -48,8 +48,8 @@ tui = [
     "textual>=0.50",
 ]
 
-[tool.setuptools]
-packages = ["cost_xray"]
+[tool.setuptools.packages.find]
+include = ["cost_xray", "cost_xray.*"]
 
 [tool.setuptools.package-data]
 cost_xray = ["data/*.json"]
